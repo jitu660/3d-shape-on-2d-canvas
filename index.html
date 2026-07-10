@@ -3,9 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <title>3D On Canvas-2D</title>
+    <style>
+      body {
+        height: 100vh;
+        width: 100vw;
+        background-color: black;
+        margin: 0;
+        box-sizing: border-box;
+      }
+      #container {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      canvas {
+      }
+    </style>
   </head>
   <body>
+    <div id="container">
+      <canvas id="canvas"></canvas>
+    </div>
     <script type="module" src="dist/script.js"></script>
-    <p>Hello world</p>
   </body>
 </html>
