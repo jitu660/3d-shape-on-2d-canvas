@@ -1,6 +1,6 @@
 const CONFIG = {
-  height: 600,
-  width: 600,
+  height: 1500,
+  width: 1500,
   fps: 60,
   dz: 0,
   color: {
@@ -15,13 +15,13 @@ type Dims = { height: number; width: number };
 import { points, faces } from "./shapeData.js";
 // Model taken from https://github.com/Max-Kawula/penger-obj
 //center z
-const PERSPECTIVE_Z_OFFSET = 2 as const;
+const PERSPECTIVE_Z_OFFSET = 1.5 as const;
 function findCenterZ(): number {
   let max = 0,
     min = Infinity;
   points.forEach((point) => {
-    min = Math.min(min, point.z + PERSPECTIVE_Z_OFFSET);
-    max = Math.max(max, point.z + PERSPECTIVE_Z_OFFSET);
+    min = Math.min(min, point.z);
+    max = Math.max(max, point.z);
   });
   return (min + max) / 2;
 }
@@ -57,14 +57,10 @@ function drawSquare(
     fillColor = CONFIG.color.foreground,
   }: Cord & Dims & { fillColor?: string },
 ): void {
-  ctx.save();
-
   ctx.fillStyle = fillColor;
   ctx.beginPath();
   ctx.rect(x - width / 2, y - height / 2, width, height);
   ctx.fill();
-
-  ctx.restore();
 }
 
 let da = 0;
@@ -73,42 +69,55 @@ function drawBlocks(
   { height, width, size }: Dims & { size: number },
 ): void {
   const dt = 1 / CONFIG.fps;
-  da += dt;
-  const cosA = Math.cos(da);
-  const sinA = Math.sin(da);
+  da += Math.PI * dt;
   clear(ctx, { height, width });
-  console.log(cz);
-  const toScreenHelper = (point: Cord3d): Cord => {
-    let { x, y, z } = point;
-    z += PERSPECTIVE_Z_OFFSET;
-    //subtract the center and rotate assumign 0,0,0 as origin and
-    const [dx, dz] = [x - 0, z - cz];
-    //add again to translate the rotation to block y axis,
-    //rotating in x-z plane.
-    const xPrime = 0 + (dx * cosA + dz * sinA);
-    const zPrime = cz + (-dx * sinA + dz * cosA);
-    return toScreenCord({
-      ...project({ x: xPrime, y: y, z: zPrime }),
-      height,
-      width,
-    });
-  };
+
   faces.forEach((face) => {
     for (let i = 0; i < face.length; i++) {
       const [p1, p2] = [face[i], face[(i + 1) % face.length]];
-      const { x: xScreen1, y: yScreen1 } = toScreenHelper(points[p1]);
-      const { x: xScreen2, y: yScreen2 } = toScreenHelper(points[p2]);
-      ctx.beginPath();
-      ctx.moveTo(xScreen1, yScreen1);
-      ctx.lineTo(xScreen2, yScreen2);
-      ctx.strokeStyle = CONFIG.color.foreground;
-      ctx.stroke();
+      line(
+        toScreenCord({
+          ...project(translate_z(rotate(points[p1], da), PERSPECTIVE_Z_OFFSET)),
+          height,
+          width,
+        }),
+        toScreenCord({
+          ...project(translate_z(rotate(points[p2], da), PERSPECTIVE_Z_OFFSET)),
+          height,
+          width,
+        }),
+      );
     }
   });
 
   setTimeout(() => {
     drawBlocks(ctx, { height, width, size });
   }, 1000 / CONFIG.fps);
+}
+function translate_z({ x, y, z }: Cord3d, dz: number): Cord3d {
+  return {
+    x,
+    y,
+    z: z + dz,
+  };
+}
+function rotate({ x, y, z }: Cord3d, angle: number): Cord3d {
+  const cosA = Math.cos(da);
+  const sinA = Math.sin(da);
+  const xPrime = x * cosA + z * sinA;
+  const zPrime = -x * sinA + z * cosA;
+  return {
+    x: xPrime,
+    y,
+    z: zPrime,
+  };
+}
+function line(p1: Cord, p2: Cord): void {
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.strokeStyle = CONFIG.color.foreground;
+  ctx.stroke();
 }
 function clear(ctx: CanvasRenderingContext2D, { width, height }: Dims): void {
   //fill canvas background
@@ -147,10 +156,6 @@ function setupCanvas(desiredCSSWidth: number, desiredCSSHeight: number) {
 }
 
 if (ctx) {
-  setupCanvas(window.innerWidth, window.innerHeight);
-  window.addEventListener("resize", () => {
-    setupCanvas(window.innerWidth, window.innerHeight);
-  });
+  setupCanvas(CONFIG.width, CONFIG.height);
   draw(ctx);
 }
-console.log(Object.getPrototypeOf(ctx));
